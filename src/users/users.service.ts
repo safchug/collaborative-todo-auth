@@ -12,19 +12,7 @@ export class UsersService {
     private usersRepository: Repository<User>,
   ) {}
 
-  async create(
-    email: string,
-    password: string,
-    displayName: string,
-  ): Promise<User> {
-    const existingUser = await this.usersRepository.findOne({
-      where: { email },
-    });
-
-    if (existingUser) {
-      throw new ConflictException('User with this email already exists');
-    }
-
+  async create(email: string, password: string, displayName: string): Promise<User> {
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const user = this.usersRepository.create({
@@ -33,11 +21,22 @@ export class UsersService {
       displayName,
     });
 
-    return this.usersRepository.save(user);
+    try {
+      return await this.usersRepository.save(user);
+    } catch (error) {
+      if (error.code === '23505') {
+        // Postgres unique violation code
+        throw new ConflictException('User with this email already exists');
+      }
+      throw error;
+    }
   }
 
   async findByEmail(email: string): Promise<User | null> {
-    return this.usersRepository.findOne({ where: { email } });
+    return this.usersRepository.findOne({
+      where: { email },
+      select: ['id', 'email', 'password', 'displayName', 'avatar', 'isActive', 'isVerified'],
+    });
   }
 
   async findById(id: string): Promise<User> {
@@ -48,21 +47,9 @@ export class UsersService {
     return user;
   }
 
-  async updateProfile(
-    userId: string,
-    updateProfileDto: UpdateProfileDto,
-  ): Promise<User> {
-    const user = await this.findById(userId);
-
-    if (updateProfileDto.displayName) {
-      user.displayName = updateProfileDto.displayName;
-    }
-
-    if (updateProfileDto.avatar) {
-      user.avatar = updateProfileDto.avatar;
-    }
-
-    return this.usersRepository.save(user);
+  async updateProfile(userId: string, updateProfileDto: UpdateProfileDto): Promise<User> {
+    await this.usersRepository.update(userId, updateProfileDto);
+    return this.findById(userId);
   }
 
   async updatePassword(userId: string, newPassword: string): Promise<void> {
@@ -72,20 +59,12 @@ export class UsersService {
     });
   }
 
-  async validatePassword(
-    plainPassword: string,
-    hashedPassword: string,
-  ): Promise<boolean> {
+  async validatePassword(plainPassword: string, hashedPassword: string): Promise<boolean> {
     return bcrypt.compare(plainPassword, hashedPassword);
   }
 
-  async updateRefreshToken(
-    userId: string,
-    refreshToken: string | null,
-  ): Promise<void> {
-    const hashedToken = refreshToken
-      ? await bcrypt.hash(refreshToken, 10)
-      : null;
+  async updateRefreshToken(userId: string, refreshToken: string | null): Promise<void> {
+    const hashedToken = refreshToken ? await bcrypt.hash(refreshToken, 10) : null;
     await this.usersRepository.update(userId, {
       refreshToken: hashedToken,
     });

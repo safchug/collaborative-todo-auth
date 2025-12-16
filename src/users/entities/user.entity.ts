@@ -24,7 +24,7 @@ export class User {
   @Column({ name: 'display_name' })
   displayName: string;
 
-  @Column({ nullable: true })
+  @Column({ type: 'text', nullable: true })
   avatar: string;
 
   @Column({ name: 'is_verified', default: false })
@@ -33,12 +33,12 @@ export class User {
   @Column({ name: 'is_active', default: true })
   isActive: boolean;
 
-  @Column({ name: 'last_login', nullable: true })
+  @Column({ name: 'last_login', type: 'timestamp', nullable: true })
   lastLogin: Date;
 
-  @Column({ name: 'refresh_token', nullable: true })
+  @Column({ name: 'refresh_token', type: 'text', nullable: true })
   @Exclude()
-  refreshToken: string;
+  refreshToken: string | null;
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
