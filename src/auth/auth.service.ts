@@ -1,16 +1,9 @@
-import {
-  Injectable,
-  UnauthorizedException,
-  BadRequestException,
-} from '@nestjs/common';
+import { Injectable, UnauthorizedException, BadRequestException, Inject } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
+import { ClientProxy } from '@nestjs/microservices';
 import { UsersService } from '../users/users.service';
-import {
-  RegisterDto,
-  LoginDto,
-  ChangePasswordDto,
-} from './dto/auth.dto';
+import { RegisterDto, LoginDto, ChangePasswordDto } from './dto/auth.dto';
 import { User } from '../users/entities/user.entity';
 
 export interface TokenPayload {
@@ -30,6 +23,7 @@ export class AuthService {
     private usersService: UsersService,
     private jwtService: JwtService,
     private configService: ConfigService,
+    @Inject('AUTH_SERVICE_BROKER') private client: ClientProxy,
   ) {}
 
   async register(registerDto: RegisterDto): Promise<AuthResponse> {
@@ -40,6 +34,13 @@ export class AuthService {
     const tokens = await this.generateTokens(user);
 
     await this.usersService.updateRefreshToken(user.id, tokens.refreshToken);
+
+    // Emit event to other microservices (e.g. Notification Service)
+    this.client.emit('user.registered', {
+      userId: user.id,
+      email: user.email,
+      displayName: user.displayName,
+    });
 
     return {
       user,
@@ -60,8 +61,10 @@ export class AuthService {
 
     const tokens = await this.generateTokens(user);
 
-    await this.usersService.updateRefreshToken(user.id, tokens.refreshToken);
-    await this.usersService.updateLastLogin(user.id);
+    await Promise.all([
+      this.usersService.updateRefreshToken(user.id, tokens.refreshToken),
+      this.usersService.updateLastLogin(user.id),
+    ]);
 
     return {
       user,
@@ -76,10 +79,7 @@ export class AuthService {
       return null;
     }
 
-    const isPasswordValid = await this.usersService.validatePassword(
-      password,
-      user.password,
-    );
+    const isPasswordValid = await this.usersService.validatePassword(password, user.password);
 
     if (!isPasswordValid) {
       return null;
@@ -91,9 +91,7 @@ export class AuthService {
   async refreshTokens(refreshToken: string): Promise<AuthResponse> {
     try {
       const payload = await this.jwtService.verifyAsync(refreshToken, {
-        secret:
-          this.configService.get<string>('JWT_REFRESH_SECRET') ||
-          'your-refresh-secret-key',
+        secret: this.configService.get<string>('JWT_REFRESH_SECRET') || 'your-refresh-secret-key',
       });
 
       const user = await this.usersService.findById(payload.userId);
@@ -119,7 +117,7 @@ export class AuthService {
         user,
         ...tokens,
       };
-    } catch (error) {
+    } catch {
       throw new UnauthorizedException('Invalid refresh token');
     }
   }
@@ -128,10 +126,7 @@ export class AuthService {
     await this.usersService.updateRefreshToken(userId, null);
   }
 
-  async changePassword(
-    userId: string,
-    changePasswordDto: ChangePasswordDto,
-  ): Promise<void> {
+  async changePassword(userId: string, changePasswordDto: ChangePasswordDto): Promise<void> {
     const user = await this.usersService.findById(userId);
 
     const isCurrentPasswordValid = await this.usersService.validatePassword(
@@ -161,11 +156,8 @@ export class AuthService {
     const accessToken = await this.jwtService.signAsync(payload);
 
     const refreshToken = await this.jwtService.signAsync(payload, {
-      secret:
-        this.configService.get<string>('JWT_REFRESH_SECRET') ||
-        'your-refresh-secret-key',
-      expiresIn:
-        this.configService.get<string>('JWT_REFRESH_EXPIRATION') || '7d',
+      secret: this.configService.get<string>('JWT_REFRESH_SECRET') || 'your-refresh-secret-key',
+      expiresIn: this.configService.get<string>('JWT_REFRESH_EXPIRATION') || '7d',
     });
 
     return {

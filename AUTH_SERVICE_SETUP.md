@@ -5,6 +5,7 @@
 A complete NestJS-based authentication microservice with the following features:
 
 ### Core Features
+
 - ✅ User Registration with email validation
 - ✅ User Login with JWT authentication
 - ✅ Access & Refresh Token mechanism
@@ -15,6 +16,7 @@ A complete NestJS-based authentication microservice with the following features:
 - ✅ Logout functionality
 
 ### Technical Implementation
+
 - ✅ NestJS 10 framework
 - ✅ TypeORM with PostgreSQL
 - ✅ Passport JWT & Local strategies
@@ -59,6 +61,7 @@ auth-service/
 ### Option 1: Local Development
 
 1. Install dependencies:
+
 ```bash
 cd auth-service
 npm install
@@ -69,6 +72,7 @@ npm install
 3. Update `.env` file with your configuration
 
 4. Run the service:
+
 ```bash
 npm run start:dev
 ```
@@ -81,6 +85,7 @@ docker-compose up -d
 ```
 
 This will start:
+
 - PostgreSQL database (port 5432)
 - RabbitMQ (ports 5672, 15672)
 - Auth Service (port 3001)
@@ -92,6 +97,7 @@ Access Swagger documentation at: http://localhost:3001/api/docs
 ## 🔑 API Endpoints
 
 ### Authentication
+
 - `POST /api/v1/auth/register` - Register new user
 - `POST /api/v1/auth/login` - Login user
 - `POST /api/v1/auth/refresh` - Refresh access token
@@ -99,6 +105,7 @@ Access Swagger documentation at: http://localhost:3001/api/docs
 - `POST /api/v1/auth/change-password` - Change password (requires auth)
 
 ### Users
+
 - `GET /api/v1/users/profile` - Get user profile (requires auth)
 - `PUT /api/v1/users/profile` - Update user profile (requires auth)
 
@@ -115,6 +122,7 @@ Access Swagger documentation at: http://localhost:3001/api/docs
 ## 🗄️ Database Schema
 
 ### Users Table
+
 - id (UUID, PK)
 - email (unique)
 - password (hashed)
@@ -176,6 +184,7 @@ This auth service is designed to integrate with:
 4. **Presence Service** - For online/offline status
 
 Events published to RabbitMQ:
+
 - `user.registered`
 - `user.login`
 - `user.profile.updated`
@@ -184,6 +193,7 @@ Events published to RabbitMQ:
 ## 📝 Example Usage
 
 ### Register a User
+
 ```bash
 curl -X POST http://localhost:3001/api/v1/auth/register \
   -H "Content-Type: application/json" \
@@ -195,6 +205,7 @@ curl -X POST http://localhost:3001/api/v1/auth/register \
 ```
 
 ### Login
+
 ```bash
 curl -X POST http://localhost:3001/api/v1/auth/login \
   -H "Content-Type: application/json" \
@@ -205,11 +216,13 @@ curl -X POST http://localhost:3001/api/v1/auth/login \
 ```
 
 Response includes:
+
 - `accessToken` - Use for API requests
 - `refreshToken` - Use to get new access tokens
 - `user` - User profile data
 
 ### Access Protected Route
+
 ```bash
 curl -X GET http://localhost:3001/api/v1/users/profile \
   -H "Authorization: Bearer YOUR_ACCESS_TOKEN"
@@ -218,12 +231,14 @@ curl -X GET http://localhost:3001/api/v1/users/profile \
 ## 🐛 Troubleshooting
 
 ### Port already in use
+
 ```bash
 # Change PORT in .env file
 PORT=3002
 ```
 
 ### Database connection error
+
 ```bash
 # Check if PostgreSQL is running
 docker-compose ps
@@ -233,6 +248,7 @@ docker-compose logs postgres
 ```
 
 ### TypeScript errors
+
 ```bash
 # Install dependencies again
 rm -rf node_modules package-lock.json
