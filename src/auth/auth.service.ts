@@ -1,6 +1,7 @@
-import { Injectable, UnauthorizedException, BadRequestException } from '@nestjs/common';
+import { Injectable, UnauthorizedException, BadRequestException, Inject } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
+import { ClientProxy } from '@nestjs/microservices';
 import { UsersService } from '../users/users.service';
 import { RegisterDto, LoginDto, ChangePasswordDto } from './dto/auth.dto';
 import { User } from '../users/entities/user.entity';
@@ -22,6 +23,7 @@ export class AuthService {
     private usersService: UsersService,
     private jwtService: JwtService,
     private configService: ConfigService,
+    @Inject('AUTH_SERVICE_BROKER') private client: ClientProxy,
   ) {}
 
   async register(registerDto: RegisterDto): Promise<AuthResponse> {
@@ -32,6 +34,13 @@ export class AuthService {
     const tokens = await this.generateTokens(user);
 
     await this.usersService.updateRefreshToken(user.id, tokens.refreshToken);
+
+    // Emit event to other microservices (e.g. Notification Service)
+    this.client.emit('user.registered', {
+      userId: user.id,
+      email: user.email,
+      displayName: user.displayName,
+    });
 
     return {
       user,

@@ -1,10 +1,24 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
+import { Transport, MicroserviceOptions } from '@nestjs/microservices';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
+  // Create Hybrid Application (HTTP + Microservice)
   const app = await NestFactory.create(AppModule);
+
+  // Connect Microservice Transport (RabbitMQ)
+  app.connectMicroservice<MicroserviceOptions>({
+    transport: Transport.RMQ,
+    options: {
+      urls: [process.env.RABBITMQ_URL || 'amqp://localhost:5672'],
+      queue: process.env.RABBITMQ_QUEUE || 'auth_events',
+      queueOptions: {
+        durable: false,
+      },
+    },
+  });
 
   // Global prefix
   app.setGlobalPrefix('api/v1');
@@ -35,9 +49,14 @@ async function bootstrap() {
   SwaggerModule.setup('api/docs', app, document);
 
   const port = process.env.PORT || 3001;
+
+  // Start both HTTP and Microservice listeners
+  await app.startAllMicroservices();
   await app.listen(port);
+
   console.log(`🚀 Auth Service is running on: http://localhost:${port}`);
   console.log(`📚 API Documentation: http://localhost:${port}/api/docs`);
+  console.log(`🐰 Microservice Transport connected`);
 }
 
 bootstrap();
